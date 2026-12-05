@@ -24,7 +24,7 @@ Importing or constructing the app opens no database connection and starts no ser
 
 Routes, middleware, and helpers throw `ApiError` for expected request failures. Auth, account, and transaction routes use `sValidator` with Valibot schemas and read validated data with `c.req.valid('json')`. Only `app.onError` calls the private error formatter; it also maps Hono's parsing errors to safe `400` responses. Unexpected exceptions become generic `500` responses.
 
-Use [setup](docs/setup.md) for settings, commands, database identities, storage, and tool notes. Use [the API guide](docs/api.md) for endpoints, request limits, origin policy, middleware order, and errors. The [implementation plan](sessions/001_fresh_start/01-architect-todos.md) holds approval gates and session decisions.
+Use [setup](docs/setup.md) for settings, commands, database identities, storage, and tool notes. Use [the API guide](docs/api.md) for endpoints, request limits, origin policy, middleware order, and errors. Start or resume agent work with [the handoff and remaining phases](docs/HANDOFF.md). It is the only active roadmap. The single [historical session record](sessions/001_fresh_start/SESSION.md) preserves the design, completed work, and verification evidence.
 
 ## Confirmed project rules
 

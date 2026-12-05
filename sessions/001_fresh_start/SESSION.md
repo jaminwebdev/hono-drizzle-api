@@ -1,6 +1,6 @@
-# Finance tracker architecture and implementation todos
+# Session 001: design and completed work
 
-This implementation contract follows the original [project brief](../../docs/archive/new_start.md) and the user decisions below. Phases through 23 are complete. Later phases remain subject to their individual approval gates.
+This historical design record follows the original [project brief](../../docs/archive/new_start.md) and the user decisions below. It preserves the original design, completed-phase evidence, and cleanup details. Start with [docs/HANDOFF.md](../../docs/HANDOFF.md) for current status and all remaining work.
 
 ## Spec summary
 
@@ -12,7 +12,7 @@ The first version supports email/password login with server-side sessions, user-
 
 Build authentication immediately after the scaffold and before finance features. Each user can access only their own data. Keep development on a trusted local machine and treat the production image as a local deployment-check artifact. Public deployment is a separate decision. The proposed initial finance limits remain three two-decimal currencies, flat categories, and no bank connections or transfers.
 
-The permanent rules already supplied by the user are in [PROJECT_MAP.md](../../PROJECT_MAP.md), R1–R12. Unimplemented details such as future endpoint names remain proposals for review. A request to continue authorizes the existing phase todos; each completed phase ends with a review gate. Approval of one phase does not authorize all later phases. Phases through 21 are complete, including the requested simplicity retrospective and uniform error-handling cleanup. Phases 11–21 are complete; phase 22 is next. Local development uses HTTP, following the user's removal of the local HTTPS phase.
+The permanent rules already supplied by the user are in [PROJECT_MAP.md](../../PROJECT_MAP.md), R1–R12. Unimplemented details such as future endpoint names remain proposals for review. A request to continue authorizes the existing phase todos; each completed phase ends with a review gate. Approval of one phase does not authorize all later phases. Phases through 23 are complete, including the requested simplicity retrospective and uniform error-handling cleanup. The current roadmap is in [docs/HANDOFF.md](../../docs/HANDOFF.md). Local development uses HTTP, following the user's removal of the local HTTPS phase.
 
 ### Build one feature at a time
 
@@ -23,7 +23,7 @@ The schema diagram and full API contract below describe the intended finished ap
 | Work           | Phases | Schema introduced in these phases                                                                                                                                                        |
 | -------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Scaffold       | 1–3C   | No application tables. Establish Bun, fresh PostgreSQL storage, validated settings, and connection lifecycle.                                                                            |
-| Authentication | 5A–14  | Add request checks, then `users`, registration, `sessions`, login, middleware, logout, password change, and session cleanup. Review the Requestly and browser flows before finance work. |
+| Authentication | 5A–14  | Add request checks, then `users`, registration, `sessions`, login, middleware, logout, password change, and session cleanup. Review the current flows manually in Requestly before finance work. |
 | Accounts       | 15–19  | Add only owned `accounts`, then create/detail, list/search, edit/archive, and deletion in separate commits.                                                                              |
 | Transactions   | 20–27  | Add owned transactions and history without tag/category fields, then creation, corrections, deletion, search, balances, summaries, and seeds.                                            |
 | Tags           | 28–32  | Add the owned tag catalog, then its account and transaction relationships and filters.                                                                                                   |
@@ -482,19 +482,32 @@ The user also set a learning requirement for maintainability. Build authenticati
 | What frontend source of truth, live state, forms, and offline behavior exist?  | Not relevant. No frontend is requested. The API exposes pagination, versions, and recoverable errors for a later client; it does not prescribe a UI store or optimistic update library.                                                                                                                                                                                                                                                                                                                           |
 | What schema updates, recovery, tests, logs, alerts, and runbooks are required? | Relevant. The user chose Drizzle pushes for all schema changes. Track schema definitions in Git and compare them with the selected live database through `drizzle-kit push`. Environment checks, business-focused tests, redacted logs, bounded shutdown, and a backup/restore guide are included. Recovery uses a reviewed corrective push or a database backup; reverting code alone does not restore removed data. Never drop volumes to undo a release. Production alerting is deferred until hosting exists. |
 
-## Approval and commit workflow
+## Incremental-build audit
 
-Workflow update from the user on 2026-11-17: A request to continue with an existing phase authorizes implementing that phase directly from its todos. Do not create another proposed design or ask for another design approval before starting. Make routine implementation choices, keep the change limited to the requested phase, and present the finished result for review and adjustment. Continue to leave commits to the user.
+Reviewed after adding authentication on 2026-10-28. This is a review of the proposed work, not a claim that application tests have run or that implementation is approved.
 
-Phases 1, 2, 3A, 3B, 3C, 5A, 5B, 5C, 6, 7, 8, and 9 are complete, including the phase 9 cleanup follow-ups. Phase 4 was removed at the user's request. Phases 10–23 are complete; phase 24 is next. Continue only one approved phase at a time. The user reviews and makes every Git commit.
+| Check                                              | Result and correction                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does phase 1 stay a scaffold?                      | Yes. It contains eight expected setup files and only a liveness request. Auth/database feature files wait for their own phases.                                                                                                                                                                                      |
+| Does auth precede all finance features?            | Yes. HTTP request checks precede registration; local HTTPS was removed at the user's request. Users arrive before registration; sessions before login; session middleware with the real current-user endpoint; the existing required Origin check protects logout, the first authenticated write.                    |
+| Are auth concerns separate commits?                | Yes. Password change and expired-session cleanup are separate gates. Manual Requestly verification follows working auth, with route tests and examples already added earlier.                                                                                                                                       |
+| Is schema growth feature-driven?                   | Yes. Users at 6, sessions at 8, accounts at 15, transactions/history at 20, tags at 28, account tag links at 30, transaction tag links at 31, categories at 33, and category assignment at 35. Composite reference keys arrive when their relationship first needs them.                                             |
+| Do finance features finish in learning order?      | Yes. Accounts finish at 19, transactions at 27, tags at 32, and categories at 36. Later features extend the existing endpoints and snapshots without resets or speculative fields.                                                                                                                                   |
+| Were broad original phases reduced?                | Yes. Account list/search, editing/archival, and deletion now have separate commits. Transaction corrections and deletion are separate; category assignment and filtering are separate; image build, stack checks, and CI are separate.                                                                               |
+| Do tests and middleware use current features only? | Yes. Test setup checks the selected database before writes. Session-cleanup tests use only users/sessions. Finance endpoint phases include ownership checks and foreign-user failure tests; schema-only phases inspect current constraints without testing future routes. No delayed global ownership retrofit.      |
+| Does Requestly grow with the API?                  | Yes. The first collection request accompanies registration, then the collection grows with endpoints. The cookie jar handles the session without token extraction or additional token requests. Existing Bun tests check cookie attributes and origin handling.                                                                |
+| Is each review bounded?                            | Earlier reviews fit nine tracked files or fewer. Phase 5B is a documented 12-file exception for one origin/CORS policy, including short settings call-site changes, their tests, and accurate docs. Response negotiation and logging are separate in 5C. Other phases keep the nine-file target and their own gates. |
+| Are repetitive catalogs still reviewable?          | Tag/category catalog updates reuse the already explained account patterns in one feature file. If list/rename/delete becomes more than a small metadata diff, split that phase before adding links. A low file count alone does not prove a commit is small.                                                         |
+| Is push-only schema management preserved?          | Yes. Local, test, production-check, and CI workflows use explicit Drizzle pushes. There is no migration directory, generate/migrate script, automatic startup push, or volume reset.                                                                                                                                 |
+| Is approval preserved?                             | Yes. Phase 3 is split into 3A/3B/3C, phase 4 is removed, and phase 5 is split into 5A/5B/5C, leaving 44 review gates. Phases 1, 2, 3A, 3B, 3C, 5A, 5B, 5C, 6, 7, 8, and 9 are complete; phases 24–41 remain for later requests.                                                                                     |
 
-Each phase is one observable step in the current feature. Expected files are a scope estimate that includes tests, guides, and request examples, not permission to create an absent file early. The scaffold has eight planned files; later phases stay within nine. Before implementation, split a phase that would reach ten files or mix separate behaviors. Phase 5B is the documented exception for short settings call-site, test, and current-guide updates; it contains only the origin/CORS policy. Split within the same feature and update phase references before proceeding.
+Structural checks confirmed consecutive phase numbers, matching feature order, 44 approval gates after splitting phases 3 and 5 and removing phase 4, valid JSON snippets, and existing local links. The auth primitive check used an invented password and verified the proposed Argon2id settings on Bun 1.3.14. Phase 1 type checks, lint, build, and HTTP smoke checks have passed. Phase 2 configuration, database health, and persistence checks have passed without changing older volumes. Phases 3A and 3B passed configuration tests, type checks, lint, and build within nine-file diffs. Phase 3B also passed isolated connection, timeout, and startup-failure checks. Phase 3C passed readiness success/failure checks and normal/fatal shutdown checks. Phase 5A passed common-error and JSON-reader tests, type checking, lint, and build. Phase 5B passed origin/CORS policy tests, configuration checks, type checking, lint, and build. Phase 5C passed negotiation and metadata-log tests, type checking, lint, and build. Future feature checks remain for their own phases.
 
-Add each endpoint's validation and queries together. Introduce middleware when a real current endpoint needs it. A schema step may precede that feature's first endpoint, but cannot create the rest of the application schema. Repeated additive pushes and handler edits are intentional. No feature begins before the previous feature's review gates have passed.
+Before each implementation gate, re-estimate the actual diff. Except for the documented settings-wiring exception in 5B, split a phase if it would exceed nine tracked files, introduce a second independent behavior, or require too much new code to explain in one request walkthrough. This rule applies even when a phase has only three todos.
 
-Every gate report must include the changed files, one request traced through current code, any new schema/query rule, actual check results, and the suggested commit. Add tests, guide sections, and secret-free Requestly examples with the endpoint or behavior they explain; include `requests/finance.json` among the phase's existing guide/example edits when finance requests first appear. Do not defer explanations or cross-user tests to the end. Keep endpoint and auth behavior in `docs/api.md`, and schema diagrams, setup, commands, and test instructions in `docs/setup.md`. Extend these guides instead of creating separate auth, data-model, or testing documents.
+## Completed phases and decisions
 
-Run type checking, lint, build, and relevant Bun tests once available. Database changes run meaningful integration checks; schema-only steps inspect push results and preservation of existing rows without writing generic ORM insert/select tests. Scope references below include the preserved constraints in PROJECT_MAP R1–R12 and the source sections cited in S1–S8.
+These are historical completion records, including the original todos, checks, follow-ups, and suggested commits. File inventories retain the filenames used at the time; the original architecture and backend session documents are now merged into this file. Statements about what comes next describe that point in development. They are not pending work. The current status and unfinished phases live only in [docs/HANDOFF.md](../../docs/HANDOFF.md).
 
 ### Phase 1. Run the smallest Bun and Hono scaffold
 
@@ -635,7 +648,7 @@ PAUSE — user must approve before continuing to next batch.
 
 ### Simplicity retrospective before phase 6
 
-The user requested a review after 5C. Findings are in [02-architecture-retro.md](02-architecture-retro.md). The user committed 5C and approved documentation consolidation. That cleanup is complete: README is a quick start, setup owns configuration/commands/storage/tool notes, the API guide owns HTTP behavior and middleware order, and PROJECT_MAP holds the code map and rules. The former discoveries file was merged into setup with its useful notes preserved.
+The user requested a review after 5C. The historical review was named `02-architecture-retro.md`, which is no longer present in this checkout. Its consolidation decisions are recorded here. The user committed 5C and approved documentation consolidation. That cleanup is complete: README is a quick start, setup owns configuration/commands/storage/tool notes, the API guide owns HTTP behavior and middleware order, and PROJECT_MAP holds the code map and rules. The former discoveries file was merged into setup with its useful notes preserved.
 
 Validation: local Markdown links and anchors, documented package commands, and Git whitespace checks passed. No runtime files, settings, or dependencies changed, so no application checks or services were run for this documentation-only cleanup.
 
@@ -790,7 +803,7 @@ PAUSE — user must approve before continuing to next batch.
 
 ### Phase 13. Clean up expired session records explicitly
 
-Review files, 8: `src/cleanup-sessions.ts`, `package.json`, `tests/unit/cleanup-sessions.test.ts`, `tests/integration/session.test.ts`, `docs/setup.md`, `PROJECT_MAP.md`, this plan, and [the backend contract](02-backend-todos.md).
+Review files, 8: `src/cleanup-sessions.ts`, `package.json`, `tests/unit/cleanup-sessions.test.ts`, `tests/integration/session.test.ts`, `docs/setup.md`, `PROJECT_MAP.md`, this plan, and [the backend contract](#expired-session-cleanup-design).
 
 - [x] Add bounded local, test, and production cleanup commands directly in package.json using the explicitly selected database and idle/absolute cutoff.
 - [x] Test that expired sessions are removed while live sessions and users are untouched, without fixtures for any not-yet-created finance table.
@@ -1014,294 +1027,61 @@ Suggested commit: `feat: delete transactions and preserve owned history`
 
 PAUSE — user must approve before continuing to next batch.
 
-### Phase 24. Browse and filter owned transactions
+## Expired-session cleanup design
 
-Expected files, 5: `src/features/transactions.ts`, `tests/unit/transactions.test.ts`, `tests/integration/transactions.test.ts`, `docs/api.md`, `requests/finance.json`.
+The former backend session document contained these additional phase 13 details. Its completed work is retained here; future phase completions belong in the handoff.
 
-- [ ] Add bounded occurrence-time/ID cursor lists and description, account, date, and signed-amount filters.
-- [ ] Apply current-user scope to every query, validating foreign account filters and cursor shape without trusting cursor ownership.
-- [ ] Test tied dates, bounds, literal matching, filter intersections, and a cursor copied from another user; document current search URLs.
+### Cleanup specification
 
-Acceptance: S3, S5, S7–S8; PROJECT_MAP R3, R5–R8, R10–R11. No tag/category filters. A foreign account filter returns 404 and a foreign cursor cannot expose records. Lists are not frozen snapshots under concurrent edits.
+This contract covers only [phase 13](#phase-13-clean-up-expired-session-records-explicitly). It follows the architecture's S2 environment boundaries, S7 test rules, and S8 session lifecycle, plus [PROJECT_MAP.md](../../PROJECT_MAP.md) rules R1–R4 and R6–R12. Current command and database conventions are in [setup](../../docs/setup.md#configuration).
 
-Suggested commit: `feat: browse and filter owned transactions`
+Add one maintenance file, `src/cleanup-sessions.ts`, containing the cleanup operation and its command entry point. Importing it must not connect or run cleanup. Reuse `readConfig` and `createDatabase`; keep command selection directly in `package.json`.
 
-PAUSE — user must approve before continuing to next batch.
+Implemented commands:
 
-### Phase 25. Calculate exact owned account balances
+| Command | Explicit environment file | Required mode and database target |
+| ------- | ------------------------- | --------------------------------- |
+| `db:sessions:cleanup` | `.env.local` | `local`, `127.0.0.1:5433`, `finance_tracker_local` |
+| `db:test:sessions:cleanup` | `.env.test` | `test`, `127.0.0.1:5435`, `finance_tracker_test` |
+| `db:production:sessions:cleanup` | `.env.production` | `production`, `127.0.0.1:5434`, `finance_tracker_production` |
 
-Expected files, 4: `src/features/accounts.ts`, `tests/integration/accounts.test.ts`, `docs/api.md`, `requests/finance.json`.
+Each command sets `DATABASE_TASK_MODE`. Before creating a database object, require the supplied mode, `APP_ENV`, host, port, and database to match the selected target. Unknown modes and mismatches fail without connecting. This follows the existing database-task guard pattern without expanding schema-push permissions.
 
-- [ ] Add the balance endpoint using owned-account opening balance and exact current-transaction sums.
-- [ ] Return currency and defined empty totals without storing a mutable balance.
-- [ ] Test fractions, debt, corrections/deletion, and foreign accounts or movements being excluded; extend the account walkthrough.
+Capture one current time per run. Delete a session when `expires_at <= now` or `last_seen_at <= now - 30 minutes`. Remove at most 100 rows in one atomic statement, then exit. Repeating the command processes another batch. Keep the expiry condition on the delete itself so PostgreSQL can recheck a row after a concurrent activity update. Selecting candidate IDs alone must not authorize deletion of a refreshed session.
 
-Acceptance: S3–S5, S8; PROJECT_MAP R3, R5–R8, R10–R11. 0.10 plus 0.20 is exactly 0.30 as decimal strings. Ownership is checked before aggregation, including empty accounts. History is not counted twice.
+Print only the deleted count and a reminder that each run removes at most 100 rows. Failures produce a safe message and a nonzero exit status without database credentials or raw driver errors. Always close the command's database pool. Keep the existing connection and statement timeouts.
 
-Suggested commit: `feat: calculate exact owned account balances`
+There is no new HTTP endpoint or request input. Existing route-level validation, `ApiError`, and central HTTP error formatting remain as they are. No schema, dependency, migration, scheduler, or finance changes are needed. Both expiry fields already have indexes.
 
-PAUSE — user must approve before continuing to next batch.
+## Design rationale
 
-### Phase 26. Summarize the implemented transaction filters
+Relevant questions come from `~/.opencode/docs/design_questions.md`, sections 1–7 and 9, lines 19–137.
 
-Expected files, 4: `src/features/transactions.ts`, `tests/integration/transactions.test.ts`, `docs/api.md`, `requests/finance.json`.
+- The access pattern is a limited deletion using either expiry index. One statement avoids fetching every expired row into application memory. The fixed row limit and existing statement timeout bound each invocation.
+- Authentication already rejects expired rows. Cleanup reclaims storage; it does not establish expiry or extend a session's lifetime. Exact cutoff equality must match `requireSession`.
+- The deletion is atomic and safe to repeat. A concurrent refresh must be rechecked before deletion. Concurrent logout may reduce the deleted count. No multi-table transaction or retry loop is needed.
+- Maintenance runs across users in the explicitly selected database. It deletes only expired sessions and leaves users and live sessions intact. Operating-system access and database credentials control command access; HTTP throttling does not apply.
+- Deleted expired sessions need no history or restoration for this project. Logging the count is enough; session IDs, credentials, hashes, and user details are unnecessary.
+- PostgreSQL is the only external dependency. A failed run exits and can be retried manually. Caching, queues, frontend state, and additional integrations do not apply to this maintenance command.
 
-- [ ] Add the fixed summary route before /:id using only current transaction filters.
-- [ ] Return income, positive expense magnitude, and signed net totals separately per currency and user.
-- [ ] Test route ordering, filters, empty results, cross-user exclusion, and pagination independence; record representative query plans.
+### Completed cleanup implementation
 
-Acceptance: S3, S5, S7–S8; PROJECT_MAP R3, R5–R8, R10–R11. Opening balances are not movement totals and different currencies never mix. No generic reporting layer or unmeasured capacity claim.
+Expected implementation files: `src/cleanup-sessions.ts`, `package.json`, `tests/unit/cleanup-sessions.test.ts`, `tests/integration/session.test.ts`, and `docs/setup.md`. The phase 13 completion evidence is preserved above. Add the maintenance file to PROJECT_MAP's code map. Total including this contract: eight files.
 
-Suggested commit: `feat: summarize owned transaction movements`
+1. [x] Add the guarded command entry point and single-statement deletion with one supplied time and a fixed maximum of 100 rows.
+2. [x] Add the three explicitly configured package commands, safe count/error output, and pool closure on success or failure.
+3. [x] Test target rejection before connection and all three accepted target identities with invented unit-test settings. Integration tests use only `createTestDatabase()` and verify both expiry reasons, exact boundaries, live-session and user preservation, the batch limit, repeat runs, and a concurrent activity refresh. Supply time values rather than sleeping.
+4. [x] Document the commands, target checks, row limit, repeat-run behavior, and the distinction between authentication expiry and storage cleanup. Include a short cleanup-flow diagram.
+5. [x] Run Bun 1.3.14 type checking, lint, unit tests, build, and integration tests against only the isolated test database. Verify the test command entry point there. Preserve its volume and leave the development API under user control. Record results and present the diff for review.
 
-PAUSE — user must approve before continuing to next batch.
+Acceptance: The spec above, architecture S2/S7/S8, and PROJECT_MAP R1–R4/R6–R12. No local or production cleanup is executed during verification. No application tables or volumes are reset. Phase 14 remains outside this batch.
 
-### Phase 27. Seed accounts and transactions for an explicit user
+Validation: Bun 1.3.14 type checking, lint, all 84 unit tests, all 83 integration tests, and build passed. The guarded test schema push reported no changes. Cleanup tests cover idle and absolute expiry, exact boundaries, live-session and user preservation, the 100-row limit, repeat runs, a real concurrent activity refresh, successful test-command execution, and safe connection failures. Only the isolated test database was used. Its container was stopped with its volume preserved. No local or production cleanup ran, and the development API remained under user control. No dependencies or schema changed.
 
-Expected files, 4: `scripts/seed.ts`, `package.json`, `tests/integration/seed.test.ts`, `docs/setup.md`.
-
-- [ ] Add the local-only guarded seed command requiring an existing SEED_USER_ID; never create/reset login credentials.
-- [ ] Insert stable owned account/transaction/history fixtures atomically while preserving existing user edits and failing safely on conflicts.
-- [ ] Test mode/owner refusal, repeat runs, preserved edits, and another user's data; document expected balances and IDs.
-
-Acceptance: S2–S4, S7–S8; PROJECT_MAP R4–R12. Only current auth and three finance tables are used. No sessions, passwords, tag/category placeholders, truncation, or production seeding.
-
-Suggested commit: `feat: seed finance examples for an explicit local user`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 28. Define tags and create an owned tag
-
-Expected files, 7: `src/db/schema.ts`, `src/features/tags.ts`, `src/app.ts`, `tests/integration/tags.test.ts`, `docs/setup.md`, `docs/api.md`, `requests/finance.json`.
-
-- [ ] Add only owned tags with per-user normalized name uniqueness and push without changing existing records.
-- [ ] Derive allowed tag input fields and add strict route-level validators for authenticated create and owner-scoped detail routes, keeping the required Origin check on creation.
-- [ ] Test normalization, same name across users, duplicate names within one user, foreign detail IDs, and rejected owner fields; document the catalog.
-
-Acceptance: S3, S5, S8; PROJECT_MAP R3, R5–R11. Four finance tables plus two auth tables. No tag links or account/transaction tag arrays yet. Schema and the first small tag request are one bounded feature step.
-
-Suggested commit: `feat: define and create owned tags`
+Suggested commit after review: `chore: clean up expired sessions with explicit commands`
 
 PAUSE — user must approve before continuing to next batch.
 
-### Phase 29. List rename and delete unlinked tags
+## Requestly continuation note
 
-Expected files, 4: `src/features/tags.ts`, `tests/integration/tags.test.ts`, `docs/api.md`, `requests/finance.json`.
-
-- [ ] Add bounded owned tag lists, rename, and current unlinked-tag deletion using existing validation/middleware patterns.
-- [ ] Test query limits, duplicate rename, empty patches, cross-user writes, and deletion.
-- [ ] Extend the Requestly walkthrough with these catalog requests, keeping future link semantics out of current code.
-
-Acceptance: S3–S5, S8; PROJECT_MAP R3, R5–R8, R10–R12. This small metadata catalog uses already reviewed patterns and one feature file. If it becomes large, split deletion into the next gate before implementing links.
-
-Suggested commit: `feat: manage the owned tag catalog`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 30. Attach owned tags to owned accounts
-
-Expected files, 8: `src/db/schema.ts`, `src/features/accounts.ts`, `src/features/tags.ts`, `tests/integration/account-tags.test.ts`, `scripts/seed.ts`, `docs/api.md`, `docs/setup.md`, `requests/finance.json`.
-
-- [ ] Add account_tags with same-owner foreign keys and a reverse lookup index; add the required composite reference key to tags, then push.
-- [ ] Add account tag reads and atomic replacement under the owned-account lock; restrict deletion of linked tags.
-- [ ] Test missing/foreign/duplicate tags, clearing, rollback, and scoped deletion conflicts; add owned seed links and current diagrams.
-
-Acceptance: S3–S5, S7–S8; PROJECT_MAP R3, R5–R12. Five finance tables plus two auth tables. Accounts without tags still work. Transaction code has no tag dependency yet. Avoid per-account query loops.
-
-Suggested commit: `feat: label owned accounts with owned tags`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 31. Attach owned tags to owned transactions
-
-Expected files, 8: `src/db/schema.ts`, `src/features/transactions.ts`, `src/features/tags.ts`, `tests/integration/transaction-tags.test.ts`, `scripts/seed.ts`, `docs/api.md`, `docs/setup.md`, `requests/finance.json`.
-
-- [ ] Add transaction_tags with same-owner references and a reverse index; add the required composite reference key to transactions, then push without rewriting old history.
-- [ ] Add tag reads and version-checked tag replacement in the existing transaction/snapshot write; restrict linked-tag deletion.
-- [ ] Test foreign tags, stale edits, rollback, clearing, old snapshots, and deletion history; extend owned seeds and examples.
-
-Acceptance: S3–S5, S7–S8; PROJECT_MAP R3, R5–R12. Six finance tables plus two auth tables. Money and tag edits share one transaction version. Missing old snapshot fields remain readable without a history backfill.
-
-Suggested commit: `feat: label owned transactions with versioned tags`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 32. Search owned records and summaries by tags
-
-Expected files, 5: `src/features/accounts.ts`, `src/features/transactions.ts`, `tests/integration/tag-search.test.ts`, `docs/api.md`, `requests/finance.json`.
-
-- [ ] Add direct tag-name and all-requested-tag conditions to the existing owned account/transaction searches.
-- [ ] Apply the same transaction filters to summaries using duplicate-free EXISTS-style conditions.
-- [ ] Test intersections, foreign tags, multiple matches, tag renames, and unchanged exact sums; document repeated tagId URLs.
-
-Acceptance: S3, S5, S7–S8; PROJECT_MAP R3, R5–R8, R10–R11. Foreign reference filters return 404; they do not reveal whether the tag exists. Account tags and transaction tags remain separate meanings. Finish tags before starting categories.
-
-Suggested commit: `feat: filter owned records and totals by tags`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 33. Define categories and create an owned category
-
-Expected files, 7: `src/db/schema.ts`, `src/features/categories.ts`, `src/app.ts`, `tests/integration/categories.test.ts`, `docs/api.md`, `docs/setup.md`, `requests/finance.json`.
-
-- [ ] Add only owned categories with stable income/expense kinds and per-user kind/name uniqueness, then push.
-- [ ] Derive allowed category input fields and add strict create/detail route validators with existing session/origin/ownership checks.
-- [ ] Test normalized duplicates, names reused by other users or kinds, missing/foreign IDs, and protected fields; document the current catalog.
-
-Acceptance: S3, S5, S8; PROJECT_MAP R3, R5–R11. Seven finance tables plus two auth tables now exist. Transactions still have no category_id. No global category records or foreign-owner defaults.
-
-Suggested commit: `feat: define and create owned categories`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 34. List rename and delete unused categories
-
-Expected files, 5: `src/features/categories.ts`, `tests/integration/categories.test.ts`, `scripts/seed.ts`, `docs/api.md`, `requests/finance.json`.
-
-- [ ] Add bounded owned category lists, renaming, and current unreferenced deletion.
-- [ ] Reject kind/owner changes and test empty patches, duplicates, cross-user writes, and list bounds.
-- [ ] Add owned catalog seed fixtures and Requestly examples before transaction assignment is implemented.
-
-Acceptance: S3–S5, S7–S8; PROJECT_MAP R3, R5–R12. Categories work independently. Their immutable kind preserves the sign rule that the next phase will enforce. Split catalog deletion if the implementation exceeds a small metadata change.
-
-Suggested commit: `feat: manage the owned category catalog`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 35. Assign owned categories to transactions
-
-Expected files, 8: `src/db/schema.ts`, `src/features/transactions.ts`, `src/features/categories.ts`, `tests/integration/transaction-categories.test.ts`, `scripts/seed.ts`, `docs/api.md`, `docs/setup.md`, `requests/finance.json`.
-
-- [ ] Add nullable category_id with its same-owner foreign key and user/category index, adding the required category reference key now; push while preserving uncategorized rows.
-- [ ] Add optional assignment/clearing and sign checks to transaction create/patch; restrict deletion of categories in use.
-- [ ] Extend snapshots without rewriting earlier history and test foreign categories, sign-changing amount-only patches, deletion races, and rollback.
-- [ ] Extend owned seed assignments and current examples/diagrams.
-
-Acceptance: S3–S5, S7–S8; PROJECT_MAP R3, R5–R12. No category search or summary change is bundled here. Existing sessions, accounts, tags, transactions, and old snapshots remain usable after the additive push.
-
-Suggested commit: `feat: categorize owned transactions safely`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 36. Filter transactions and summaries by category
-
-Expected files, 4: `src/features/transactions.ts`, `tests/integration/transaction-categories.test.ts`, `docs/api.md`, `requests/finance.json`.
-
-- [ ] Add owner-validated category filters to existing transaction lists and summaries.
-- [ ] Test category intersections with dates, amounts, and tags, including foreign references and duplicate-free sums.
-- [ ] Run the accumulated authenticated walkthrough and reconcile the completed model with S3.
-
-Acceptance: S3, S5, S7–S8; PROJECT_MAP R3, R5–R8, R10–R12. All finance features are now present in the requested order. This query extension changes no schema and preserves the existing cursor/summary rules.
-
-Suggested commit: `feat: filter owned transactions and totals by category`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 37. Verify the guides and Requestly collection built along the way
-
-Expected files, 5: `README.md`, `docs/setup.md`, `docs/api.md`, `requests/auth.json`, `requests/finance.json`.
-
-- [ ] Replay registration/login and the complete owned-finance walkthrough, correcting stale examples and commands.
-- [ ] Verify the existing Requestly exports contain no live credentials or cookies and demonstrate the cookie reuse and explicit Origin flow.
-- [ ] Check diagram/link accuracy, current schema/push instructions, and two-user test instructions without adding future auth features.
-
-Acceptance: S1–S8; PROJECT_MAP R7–R12. Docs and collection requests were added during their owning phases; this is a consistency pass. If more than nine files need changes, split the review. Do not postpone first explanations until this phase.
-
-Suggested commit: `docs: verify the authenticated finance API walkthrough`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 38. Build the production API image
-
-Expected files, 4: `Dockerfile`, `.dockerignore`, `package.json`, `docs/operations.md`.
-
-- [ ] Reconcile the retained image with the real Bun 1.3.14 build, nonroot runtime, production dependencies, and startup arguments.
-- [ ] Keep environment files, Requestly secrets, and test fixtures out of image layers. HTTPS termination for public hosting remains a separate deployment decision.
-- [ ] Build the image and document its supplied settings and port behavior without starting a production stack.
-
-Acceptance: S1–S2, S6, S8; PROJECT_MAP R1–R4, R7–R8, R11. This phase changes packaging only. No schema push, seed, public deployment, or certificate-authority modification occurs during the build.
-
-Suggested commit: `chore: build the production Bun API image`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 39. Smoke-test the isolated production stack and recovery steps
-
-Expected files, 3: `compose.production.yaml`, `package.json`, `docs/operations.md`.
-
-- [ ] Reconcile the fresh production identity, explicit database addresses, HTTP health check, and loopback publication. This image check requires no local certificates.
-- [ ] Add explicit host production push/start commands; start the database, push, then run image health and database connectivity checks. Production auth over HTTPS belongs to the separate deployment review; do not relax production cookies for this HTTP image check.
-- [ ] Validate backup/restore to a separate scratch database and document schema-push recovery and the remaining public-service prerequisites.
-
-Acceptance: S2, S6–S8; PROJECT_MAP R2–R4, R7–R12. No shared local/test volume, embedded secrets, automatic startup push, or global TLS-verification bypass. This is a local deployment check, not publication.
-
-Suggested commit: `chore: verify production Compose and database recovery`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 40. Automate host checks and database tests
-
-Expected files, 3: `.github/workflows/ci.yaml`, `package.json`, `docs/setup.md`.
-
-- [ ] Add CI with pinned Bun, frozen dependencies, type checking, lint, build, and unit tests.
-- [ ] Push schema and run host integration tests with per-job PostgreSQL identities, the local HTTP test origin, and guarded cleanup.
-- [ ] Verify two-user isolation checks run and no workflow uses real environment files or prunes unrelated volumes.
-
-Acceptance: S1–S2, S7–S8; PROJECT_MAP R1–R2, R4, R6–R12. Only PostgreSQL runs in Docker for development/integration tests. The existing Bun test runner drives the tests. Keep image automation for the next commit.
-
-Suggested commit: `ci: verify host Bun checks and isolated database tests`
-
-PAUSE — user must approve before continuing to next batch.
-
-### Phase 41. Automate the image check and reconcile project truth
-
-Expected files, 3: `.github/workflows/ci.yaml`, `PROJECT_MAP.md`, `docs/setup.md`.
-
-- [ ] Add the existing production image build/health smoke flow to CI after the host checks, with isolated resources and loopback HTTP health checks.
-- [ ] Run the complete checks and report unresolved failures without marking incomplete phases done.
-- [ ] Reconcile the ledger and setup tool notes with implemented auth, ownership, push-only schema changes, and the actual completion state.
-
-Acceptance: S1–S8; PROJECT_MAP R1–R12. No public deployment, future auth-provider work, or extra feature tables. All cleanup is scoped to this run. The user still makes the commits.
-
-Suggested commit: `ci: verify the image and record the completed architecture`
-
-PAUSE — user must approve before continuing to next batch.
-
-## Incremental-build audit
-
-Reviewed after adding authentication on 2026-10-28. This is a review of the proposed work, not a claim that application tests have run or that implementation is approved.
-
-| Check                                              | Result and correction                                                                                                                                                                                                                                                                                                |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Does phase 1 stay a scaffold?                      | Yes. It contains eight expected setup files and only a liveness request. Auth/database feature files wait for their own phases.                                                                                                                                                                                      |
-| Does auth precede all finance features?            | Yes. HTTP request checks precede registration; local HTTPS was removed at the user's request. Users arrive before registration; sessions before login; session middleware with the real current-user endpoint; the existing required Origin check protects logout, the first authenticated write.                    |
-| Are auth concerns separate commits?                | Yes. Password change and expired-session cleanup are separate gates. Manual Requestly verification follows working auth, with route tests and examples already added earlier.                                                                                                                                       |
-| Is schema growth feature-driven?                   | Yes. Users at 6, sessions at 8, accounts at 15, transactions/history at 20, tags at 28, account tag links at 30, transaction tag links at 31, categories at 33, and category assignment at 35. Composite reference keys arrive when their relationship first needs them.                                             |
-| Do finance features finish in learning order?      | Yes. Accounts finish at 19, transactions at 27, tags at 32, and categories at 36. Later features extend the existing endpoints and snapshots without resets or speculative fields.                                                                                                                                   |
-| Were broad original phases reduced?                | Yes. Account list/search, editing/archival, and deletion now have separate commits. Transaction corrections and deletion are separate; category assignment and filtering are separate; image build, stack checks, and CI are separate.                                                                               |
-| Do tests and middleware use current features only? | Yes. Test setup checks the selected database before writes. Session-cleanup tests use only users/sessions. Finance endpoint phases include ownership checks and foreign-user failure tests; schema-only phases inspect current constraints without testing future routes. No delayed global ownership retrofit.      |
-| Does Requestly grow with the API?                  | Yes. The first collection request accompanies registration, then the collection grows with endpoints. The cookie jar handles the session without token extraction or additional token requests. Existing Bun tests check cookie attributes and origin handling.                                                                |
-| Is each review bounded?                            | Earlier reviews fit nine tracked files or fewer. Phase 5B is a documented 12-file exception for one origin/CORS policy, including short settings call-site changes, their tests, and accurate docs. Response negotiation and logging are separate in 5C. Other phases keep the nine-file target and their own gates. |
-| Are repetitive catalogs still reviewable?          | Tag/category catalog updates reuse the already explained account patterns in one feature file. If list/rename/delete becomes more than a small metadata diff, split that phase before adding links. A low file count alone does not prove a commit is small.                                                         |
-| Is push-only schema management preserved?          | Yes. Local, test, production-check, and CI workflows use explicit Drizzle pushes. There is no migration directory, generate/migrate script, automatic startup push, or volume reset.                                                                                                                                 |
-| Is approval preserved?                             | Yes. Phase 3 is split into 3A/3B/3C, phase 4 is removed, and phase 5 is split into 5A/5B/5C, leaving 44 review gates. Phases 1, 2, 3A, 3B, 3C, 5A, 5B, 5C, 6, 7, 8, and 9 are complete; phases 24–41 remain for later requests.                                                                                     |
-
-Structural checks confirmed consecutive phase numbers, matching feature order, 44 approval gates after splitting phases 3 and 5 and removing phase 4, valid JSON snippets, and existing local links. The auth primitive check used an invented password and verified the proposed Argon2id settings on Bun 1.3.14. Phase 1 type checks, lint, build, and HTTP smoke checks have passed. Phase 2 configuration, database health, and persistence checks have passed without changing older volumes. Phases 3A and 3B passed configuration tests, type checks, lint, and build within nine-file diffs. Phase 3B also passed isolated connection, timeout, and startup-failure checks. Phase 3C passed readiness success/failure checks and normal/fatal shutdown checks. Phase 5A passed common-error and JSON-reader tests, type checking, lint, and build. Phase 5B passed origin/CORS policy tests, configuration checks, type checking, lint, and build. Phase 5C passed negotiation and metadata-log tests, type checking, lint, and build. Future feature checks remain for their own phases.
-
-Before each implementation gate, re-estimate the actual diff. Except for the documented settings-wiring exception in 5B, split a phase if it would exceed nine tracked files, introduce a second independent behavior, or require too much new code to explain in one request walkthrough. This rule applies even when a phase has only three todos.
-
-## Ledger proposal
-
-The accompanying PROJECT_MAP records the user's confirmed stack, working rules, feature learning sequence, email/password cookie-session choice, Requestly preference, push-only schema workflow, missing implementation, and known boundaries. The proposed expiry values, rate limits, schema details, and endpoint names become current truth only when approved and implemented. Do not copy this todo list into the ledger.
-
-## RELAY
-
-Status: Phase 9 and its cleanup follow-ups are complete. Login issues an HttpOnly session cookie after password verification and locked session creation. Phases 10–23 are complete; phase 24 is next. Local development remains on HTTP.
-
-Handoff note: Use the [current handoff before phase 10](#current-handoff-before-phase-10) for validation, throttling, Drizzle, and documentation decisions. Phase 13 now provides guarded manual cleanup with a 100-row limit. See [the backend contract](02-backend-todos.md) for its design and the carried-forward roadmap. Phase 14 is complete based on the user's manual Requestly verification. Phase 15 added the owned accounts table, checked with the isolated test database. Phase 16 added account create and owned-detail endpoints. Phase 17 added bounded owned-account listing and search. Phase 18 added owned-account renaming and archival with a single atomic update and its automatic row lock. Phase 19 added owned account deletion. Phase 20 added the transaction/history schema and referenced-account deletion restrictions. Phase 21 added transaction create/detail with atomic initial history and version ETags. Phase 22 added version-checked transaction corrections and bounded owned history reads. Phase 23 added version-checked transaction deletion with retained owner-only history. Phase 24 adds bounded transaction browsing and filtering when requested. The user can apply the local schema with `bun run db:push`.
-
-Architectural drift risks: bundling auth into the scaffold; creating future finance tables early; authenticating without enforcing ownership; missing ownership on deleted history or aggregates; accepting cross-user tag/category links; storing raw session credentials or putting them in Requestly variables; bypassing required Origin checks for desktop clients; disabling production Secure cookies to make an HTTP image check authenticate; generating migration files; reusing old volumes; adding service/repository layers; converting money to numbers; rewriting old snapshots during schema extension; exceeding a small reviewable diff.
-
-User action: Review phase 23 and try Delete transaction followed by Transaction history in Requestly. Use the latest transaction ETag in If-Match. Request phase 24 to continue with transaction browsing and filtering. The agent must stop at each phase gate so the user can inspect the diff.
-
-Suggested next specialist and prompt: Continue with the backend-expert skill. "Implement phase 24 from its existing todos. Add only bounded owned transaction browsing and filtering, using the current validation and error conventions."
+The user was shown a post-response script that captures ETag in the collection variable `transactionEtag`. That script was not installed in the repository collection. If used, `If-Match: {{transactionEtag}}` needs no extra quotes. Session credentials remain in Requestly's cookie jar.
